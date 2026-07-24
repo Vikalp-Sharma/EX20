@@ -55,7 +55,8 @@ enum EX20Board {
 // ── Data source (where to receive from) ──────────────────────────────────
 enum EX20Source {
     LAPTOP = 0,        // USB Serial (Serial)
-    CONT   = 1         // Controller UART (Serial1/Serial2/SoftwareSerial)
+    CONT   = 1,        // Controller UART (Serial1/Serial2/SoftwareSerial)
+    BOTH   = 2         // Broadcast to both LAPTOP and CONT
 };
 
 // ── Data type tags ───────────────────────────────────────────────────────
@@ -102,13 +103,13 @@ public:
     bool setController(EX20Board board, uint8_t rx, uint8_t tx);
 
     // ── Send data (auto type detection) ──────────────────────────────────
-    void send(const String& data);         // → tagged as string
-    void send(const char* data);           // → tagged as string
-    void send(int data);                   // → tagged as int
-    void send(long data);                  // → tagged as int
-    void send(float data);                 // → tagged as float
-    void send(double data);                // → tagged as float
-    void send(bool data);                  // → tagged as bool
+    void send(const String& data, EX20Source dest = BOTH); // → tagged as string
+    void send(const char* data, EX20Source dest = BOTH);   // → tagged as string
+    void send(int data, EX20Source dest = BOTH);           // → tagged as int
+    void send(long data, EX20Source dest = BOTH);          // → tagged as int
+    void send(float data, EX20Source dest = BOTH);         // → tagged as float
+    void send(double data, EX20Source dest = BOTH);        // → tagged as float
+    void send(bool data, EX20Source dest = BOTH);          // → tagged as bool
 
     /**
      * Receive data from the specified source.
@@ -132,7 +133,7 @@ public:
 
 private:
     void    _begin();
-    void    _sendTagged(char tag, const String& payload);
+    void    _sendTagged(char tag, const String& payload, EX20Source dest);
     String  _toHex(const String& s);
     String  _fromHex(const String& hex);
     bool    _validatePin(uint8_t pin);

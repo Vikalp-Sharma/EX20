@@ -103,6 +103,13 @@ bool EX20Class::setController(EX20Board board, uint8_t rx, uint8_t tx)
         _board = board;
     }
 
+    // Fix for Xiao RP2040 where D7 is GPIO1 and D6 is GPIO0
+    // If the user passes 7 and 6 (as per README), map to valid UART GPIOs
+    if (_board == EX20_XIAO) {
+        if (rx == 7) rx = 1;
+        if (tx == 6) tx = 0;
+    }
+
     // Validate RX pin
     if (!_validatePin(rx)) {
         Serial.begin(115200);
@@ -152,7 +159,6 @@ void EX20Class::_begin()
     // Always init USB Serial for LAPTOP communication
     if (!Serial) {
         Serial.begin(115200);
-        while (!Serial) { delay(10); }
     }
 
     // If not configured, auto-detect board with default pins
@@ -160,7 +166,7 @@ void EX20Class::_begin()
         _board = _autoDetectBoard();
         switch (_board) {
             case EX20_XIAO:
-                _rx = 7;  _tx = 6;   // Xiao RP2040 D7/D6
+                _rx = 1;  _tx = 0;   // Xiao RP2040 D7/D6 (GPIO 1 and 0)
                 break;
             case EX20_ESP32:
                 _rx = 16; _tx = 17;  // ESP32 default UART2
@@ -279,54 +285,63 @@ String EX20Class::_fromHex(const String& hex)
 }
 
 // ── _sendTagged() — internal tagged send ─────────────────────────────────
-void EX20Class::_sendTagged(char tag, const String& payload)
+void EX20Class::_sendTagged(char tag, const String& payload, EX20Source dest)
 {
     _begin();
 
     String hex = _toHex(payload);
     String msg = String(tag) + ":" + hex + "\n";
 
-    Stream* stream = _getStream(CONT);
-    if (stream) {
-        stream->print(msg);
+    if (dest == BOTH || dest == CONT) {
+        Stream* stream = _getStream(CONT);
+        if (stream) {
+            stream->print(msg);
+        }
+    }
+
+    if (dest == BOTH || dest == LAPTOP) {
+        Stream* stream = _getStream(LAPTOP);
+        if (stream) {
+            stream->print(msg);
+        }
     }
 }
 
 // ── send() overloads ─────────────────────────────────────────────────────
 
-void EX20Class::send(const String& data)
+void EX20Class::send(const String& data, EX20Source dest)
 {
-    _sendTagged('S', data);
+    _sendTagged('S', data, dest);
 }
 
-void EX20Class::send(const char* data)
+void EX20Class::send(const char* data, EX20Source dest)
 {
-    _sendTagged('S', String(data));
+    _sendTagged('S', String(data), dest);
 }
 
-void EX20Class::send(int data)
+void EX20Class::send(int data, EX20Source dest)
 {
-    _sendTagged('I', String(data));
+    _sendTagged('I', String(data), dest);
 }
 
-void EX20Class::send(long data)
+void EX20Class::send(long data, EX20Source dest)
 {
-    _sendTagged('I', String(data));
+    _sendTagged('I', String(data), dest);
 }
 
-void EX20Class::send(float data)
+void EX20Class::send(float data, EX20Source dest)
 {
-    _sendTagged('F', String(data, 6));
+    _sendTagged('F', String(data, 6), dest);
 }
 
-void EX20Class::send(double data)
+void EX20Class::send(double data, EX20Source dest)
 {
-    _sendTagged('F', String(data, 6));
+    _sendTagged('F', String(data, 6), dest);
 }
 
-void EX20Class::send(bool data)
+void EX20Class::send(bool data, EX20Source dest)
 {
-    _sendTagged('B', data ? "true" : "false");
+    _sendTagged('B', data ? "true" : "false", dest);
 }
 
 // ── recv() ───────────────────────────────────────────────────────────────

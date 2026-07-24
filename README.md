@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/EX20-v2.0.0-blue?style=for-the-badge" alt="version"/>
+  <img src="https://img.shields.io/badge/EX20-v2.2.1-blue?style=for-the-badge" alt="version"/>
   <img src="https://img.shields.io/badge/platforms-5-green?style=for-the-badge" alt="platforms"/>
   <img src="https://img.shields.io/badge/license-Proprietary-red?style=for-the-badge" alt="license"/>
 </p>
@@ -69,7 +69,7 @@
 To communicate with your board from a PC, install the companion Python package:
 
 ```bash
-pip install ex20==2.0.0
+pip install ex20==2.2.1
 ```
 
 ---
