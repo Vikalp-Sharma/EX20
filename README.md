@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/EX20-v2.2.1-blue?style=for-the-badge" alt="version"/>
+  <img src="https://img.shields.io/badge/EX20-v2.2.0-blue?style=for-the-badge" alt="version"/>
   <img src="https://img.shields.io/badge/platforms-5-green?style=for-the-badge" alt="platforms"/>
   <img src="https://img.shields.io/badge/license-Proprietary-red?style=for-the-badge" alt="license"/>
 </p>
@@ -69,7 +69,7 @@
 To communicate with your board from a PC, install the companion Python package:
 
 ```bash
-pip install ex20==2.2.1
+pip install ex20==2.2.0
 ```
 
 ---
@@ -85,7 +85,7 @@ void setup() {
     Serial.begin(115200);
 
     // Pick your board and set RX/TX pins:
-    EX20.setController(EX20_XIAO, 7, 6);       // Xiao RP2040
+    EX20.setController(EX20_XIAO, 1, 0);       // Xiao RP2040
     EX20.setController(EX20_ESP32, 16, 17);     // ESP32
     EX20.setController(EX20_ESP8266, 13, 12);   // ESP8266 / NodeMCU
     EX20.setController(EX20_ARDUINO, 2, 3);     // Arduino Uno / Nano
@@ -192,7 +192,7 @@ with EX20("COM3") as comm:
 | Pins | Notes |
 |------|-------|
 | `0, 1, 2, 3, 4` | D0–D4 |
-| `6, 7` | D6 (TX), D7 (RX) — **default** |
+| `6, 7` | D6/GPIO 0 (TX), D7/GPIO 1 (RX) — **default** |
 | `26, 27, 28, 29` | A0–A3 |
 
 </details>
@@ -280,7 +280,7 @@ void loop() {
 
 void setup() {
     Serial.begin(115200);
-    EX20.setController(EX20_XIAO, 7, 6);
+    EX20.setController(EX20_XIAO, 1, 0);
 }
 
 void loop() {
