@@ -1,72 +1,79 @@
-<p align="center">
+<div align="center">
+
+<p>
   <img src="https://img.shields.io/badge/EX20-v2.2.0-blue?style=for-the-badge" alt="version"/>
-  <img src="https://img.shields.io/badge/platforms-5-green?style=for-the-badge" alt="platforms"/>
+  <img src="https://img.shields.io/badge/Platforms-5%20Boards%20%2B%20PC-green?style=for-the-badge" alt="platforms"/>
+  <img src="https://img.shields.io/badge/Protocol-Hex%20Framed%20UART-8A2BE2?style=for-the-badge" alt="protocol"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-red?style=for-the-badge" alt="license"/></a>
 </p>
 
-<h1 align="center">📡 EX20</h1>
-<h3 align="center">Universal Multi-Board Serial Communication Library</h3>
+# 📡 EX20
 
-<p align="center">
-  <b>Xiao RP2040 · ESP32 · ESP8266 · Arduino · Laptop</b>
-</p>
+**Universal Multi-Board Type-Aware Serial Communication Library**  
+*XIAO RP2040 · ESP32 · ESP8266 · Arduino Uno / Mega / Nano · Laptop Python*
 
-<p align="center">
-  <a href="https://github.com/Vikalp-Sharma">
-    <img src="https://img.shields.io/badge/Made%20by-Vikalp--Sharma-purple?style=flat-square&logo=github" alt="author"/>
-  </a>
-</p>
+[TL;DR](#tldr) • [Supported Boards](#supported-boards) • [Wire Protocol](#architecture--wire-protocol) • [Arduino API](#arduino-api) • [Valid Pins](#valid-pins-per-board) • [Examples](#examples) • [License](#license)
+
+</div>
 
 ---
 
-> **EX20** is a type-aware serial communication library that lets your microcontrollers talk to each other and to your laptop. Data types (`string`, `int`, `float`, `bool`) are automatically detected and preserved.
+## TL;DR
 
-## 🔌 Supported Boards
+**EX20** lets microcontrollers and PCs exchange typed values (`String`, `int`, `unsigned long`, `float`, `bool`) over UART or USB Serial without writing custom packet parsers.
 
-| # | Board | Type |
-|---|-------|------|
-| 1 | **Seeed Xiao RP2040** | Controller |
-| 2 | **ESP32 / ESP32-S2 / ESP32-S3** | Controller |
-| 3 | **ESP8266 / NodeMCU / ESP-01S** | Controller |
-| 4 | **Arduino Uno / Mega / Nano** | Controller |
-| 5 | **Laptop (Windows / Mac / Linux)** | Python — `pip install EX20` |
+- **Auto-typed hex framing**: Encodes payloads as `TAG:HEX_PAYLOAD\n` (`S:`, `I:`, `F:`, `B:`), eliminating delimiter collisions while tracking `lastType()`.
+- **Safety-first board validation**: Auto-detects board architecture (`EX20_AUTO`), enforces safe RX/TX GPIOs (excluding USB UART0 & flash strapping pins), bounds incoming frames (`EX20_MAX_FRAME_LEN = 512`), and enforces timeouts (`EX20_RECV_TIMEOUT_MS = 1000`).
+- **Dual-channel routing**: Send to `CONT` (board UART), `LAPTOP` (USB Serial @ `EX20_LAPTOP_BAUD = 115200`), or `BOTH`.
 
 ---
 
-## 📦 Installation
+## Supported Boards
+
+| # | Platform | UART Transport | Default Controller Pins |
+| :---: | :--- | :--- | :--- |
+| 1 | **Seeed XIAO RP2040** | Hardware `Serial1` (`UART0`) | `RX = 1` (`D7`), `TX = 0` (`D6`) |
+| 2 | **ESP32 / ESP32-S2 / ESP32-S3** | Hardware `Serial1` | `RX = 16`, `TX = 17` |
+| 3 | **ESP8266 / NodeMCU / Wemos D1** | `SoftwareSerial` | `RX = 13`, `TX = 12` |
+| 4 | **Arduino Uno / Nano** | `SoftwareSerial` | `RX = 2`, `TX = 3` |
+| 5 | **Arduino Mega** | Hardware `Serial1` | `RX = 19`, `TX = 18` |
+| 6 | **Laptop (Windows / macOS / Linux)** | USB CDC via `ex20` Python pkg | USB port (`COM3`, `/dev/ttyUSB0`, `/dev/ttyACM0`) |
+
+---
+
+## Architecture & Wire Protocol
+
+```mermaid
+flowchart LR
+    AppA["Controller / Laptop App"] -->|"send(value, dest)"| Enc["Type Detector + Hex Frame (S:/I:/F:/B: + \\n)"]
+    Enc -->|"dest = CONT / BOTH"| UART["UART TX -> RX Link (EX20_BAUD = 9600)"]
+    Enc -->|"dest = LAPTOP / BOTH"| USB["USB CDC Serial (EX20_LAPTOP_BAUD = 115200)"]
+    UART --> Recv["Bounded Hex Decoder + lastType()"]
+    USB --> Recv
+```
+
+| Tag | Type | Example Value | Wire Frame |
+| :---: | :--- | :--- | :--- |
+| `S:` | String | `"Hi"` | `S:4869\n` |
+| `I:` | Integer (`int`, `unsigned`, `long`) | `42` | `I:3432\n` |
+| `F:` | Float / Double | `3.14` | `F:332E3134\n` |
+| `B:` | Boolean | `true` | `B:74727565\n` |
+
+Each ASCII payload character is encoded as two uppercase hex digits.
+
+---
+
+## Installation
 
 ### Arduino Library
 
-1. Download or clone this repository:
-   ```bash
-   git clone https://github.com/Vikalp-Sharma/EX20.git
-   ```
+```bash
+git clone https://github.com/Vikalp-Sharma/EX20.git
+```
 
-2. Copy the folder into your Arduino libraries directory:
-   ```
-   ~/Documents/Arduino/libraries/EX20/
-   ```
-   The folder should contain:
-   ```
-   EX20/
-   ├── library.properties
-   ├── keywords.txt
-   ├── src/
-   │   ├── EX20.h
-   │   └── EX20.cpp
-   └── examples/
-       ├── basic_send_recv/
-       ├── controller_to_controller/
-       └── controller_to_laptop/
-   ```
+Copy `EX20/` into `~/Documents/Arduino/libraries/EX20/` and restart Arduino IDE (**File → Examples → EX20**).
 
-3. Restart the Arduino IDE.
-
-4. Go to **File → Examples → EX20** to load example sketches.
-
-### Laptop (Python)
-
-To communicate with your board from a PC, install the companion Python package:
+### Laptop Companion (Python)
 
 ```bash
 pip install ex20==2.2.0
@@ -74,7 +81,7 @@ pip install ex20==2.2.0
 
 ---
 
-## 🚀 Arduino API
+## Arduino API
 
 ### Configure Board & Pins
 
@@ -84,47 +91,33 @@ pip install ex20==2.2.0
 void setup() {
     Serial.begin(115200);
 
-    // Pick your board and set RX/TX pins:
-    EX20.setController(EX20_XIAO, 1, 0);       // Xiao RP2040 UART0 (D7=1, D6=0; (7, 6) also accepted)
-    EX20.setController(EX20_ESP32, 16, 17);     // ESP32 (UART0 pins 1/3 and pin 12 reserved)
-    EX20.setController(EX20_ESP8266, 13, 12);   // ESP8266 / NodeMCU safe SoftwareSerial pins
-    EX20.setController(EX20_ARDUINO, 2, 3);     // Arduino Uno / Nano (pins 0/1 reserved for USB)
+    // Explicitly pick board + safe RX/TX pins:
+    EX20.setController(EX20_XIAO, 1, 0);       // XIAO RP2040 UART0 (aliases 7/6 -> 1/0 also accepted)
+    EX20.setController(EX20_ESP32, 16, 17);     // ESP32 (excludes UART0 1/3 & strapping pin 12)
+    EX20.setController(EX20_ESP8266, 13, 12);   // ESP8266 safe SoftwareSerial GPIOs
+    EX20.setController(EX20_ARDUINO, 2, 3);     // Uno / Nano (pins 0/1 reserved for USB)
 
-    // Or auto-detect your board:
+    // Or auto-detect board at compile time:
     // EX20.setController(EX20_AUTO, rx, tx);
-
-    // Or don't call setController at all — defaults are used.
 }
 ```
 
-> ⚠️ **Pin Validation:** If you pass an invalid pin for your board, EX20 prints an error to Serial and `setController()` returns `false`.
+> `setController()` validates pins against the active board's safe map and initializes the UART immediately, returning `false` on invalid pin configurations.
 
-### Send Data
-
-```cpp
-EX20.send("Hello");       // → string
-EX20.send(42);            // → int
-EX20.send(3.14);          // → float
-EX20.send(true);          // → bool
-```
-
-Type is automatically detected. No need to specify.
-
-### Receive Data
+### Send, Poll & Receive
 
 ```cpp
-// From another controller (via RX/TX wires):
-String data = EX20.recv(CONT);
+// Auto-typed sending (default dest = BOTH; also accepts CONT or LAPTOP)
+EX20.send("Hello");
+EX20.send(42);
+EX20.send(millis());
+EX20.send(3.14);
+EX20.send(true);
 
-// From laptop (via USB serial):
-String data = EX20.recv(LAPTOP);
-```
-
-### Check Data Availability
-
-```cpp
-if (EX20.check(CONT) == 1) {     // 1 = data waiting, 2 = nothing
-    String data = EX20.recv(CONT);
+// Non-blocking readiness check (1 = frame waiting, 2 = empty)
+if (EX20.check(CONT) == 1) {
+    String msg = EX20.recv(CONT);
+    int kind = EX20.lastType(); // EX20_STR, EX20_INT, EX20_FLOAT, or EX20_BOOL
 }
 
 if (EX20.check(LAPTOP) == 1) {
@@ -132,225 +125,57 @@ if (EX20.check(LAPTOP) == 1) {
 }
 ```
 
-### Get Last Received Type
-
-```cpp
-int type = EX20.lastType();
-// EX20_STR, EX20_INT, EX20_FLOAT, or EX20_BOOL
-```
-
----
-
-## 🐍 Laptop (Python) API
-
-Install: **`pip install EX20`**
+### Python (`Laptop`) Quick Usage
 
 ```python
 from ex20 import EX20
 
-# Connect to your board
-comm = EX20("COM3")           # Windows
-# comm = EX20("/dev/ttyUSB0") # Linux
-# comm = EX20("/dev/cu.usbserial-1420") # macOS
-
-# Send (type auto-detected)
-comm.send("Hello")            # → string
-comm.send(123)                # → integer
-comm.send(3.14)               # → float
-comm.send(True)               # → boolean
-
-# Receive (returns native Python type)
-data = comm.recv()
-print(data, type(data))
-
-# Check if data is available
-if comm.check():
-    data = comm.recv()
-
-# Type of last received message
-print(comm.last_type)         # 'str', 'int', 'float', 'bool'
-
-# Close
-comm.close()
-```
-
-### Context Manager
-```python
-with EX20("COM3") as comm:
-    comm.send("Hello!")
-    print(comm.recv())
-# Port closes automatically
+with EX20("COM3") as comm:       # or "/dev/ttyACM0" on Linux, "/dev/cu.usbserial-*" on macOS
+    comm.send("PING")
+    if comm.check():
+        reply = comm.recv()      # Native str / int / float / bool
+        print(reply, comm.last_type)
 ```
 
 ---
 
-## 📌 Valid Pins Per Board
+## Valid Pins Per Board
 
-<details>
-<summary><b>Xiao RP2040</b></summary>
+All pin lists below reflect runtime checks enforced inside [`src/EX20.h`](src/EX20.h) and [`src/EX20.cpp`](src/EX20.cpp):
 
-| Pins | Notes |
-|------|-------|
-| `0, 1, 2, 3, 4` | D0–D4 |
-| `6, 7` | D6/GPIO 0 (TX), D7/GPIO 1 (RX) — **default** |
-| `26, 27, 28, 29` | A0–A3 |
-
-</details>
-
-<details>
-<summary><b>ESP32</b></summary>
-
-| Valid GPIOs |
-|-------------|
-| `1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33` |
-| Default: **RX=16, TX=17** |
-
-</details>
-
-<details>
-<summary><b>ESP8266 / NodeMCU</b></summary>
-
-| Valid GPIOs |
-|-------------|
-| `0, 1, 2, 3, 4, 5, 12, 13, 14, 15` |
-| Default: **RX=13, TX=12** |
-
-</details>
-
-<details>
-<summary><b>Arduino Uno / Nano</b></summary>
-
-| Valid Pins |
-|------------|
-| `0–13` (uses SoftwareSerial) |
-| Default: **RX=2, TX=3** |
-
-</details>
-
-<details>
-<summary><b>Arduino Mega</b></summary>
-
-| Valid Pins |
-|------------|
-| `0–53` (uses hardware Serial1) |
-
-</details>
+| Board | Safe Bidirectional RX/TX Pins | RX-Only Pins | Excluded / Default |
+| :--- | :--- | :--- | :--- |
+| **XIAO RP2040** | `RX: 1, 29` · `TX: 0, 28` *(header `7/6` mapped cleanly to `1/0`)* | — | Default **RX=1, TX=0** |
+| **ESP32** | `2, 4, 5, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33` | `34, 35, 36, 39` | UART0 `1, 3` & flash pin `12` excluded · Default **RX=16, TX=17** |
+| **ESP8266** | `4, 5, 12, 13, 14` | — | Boot/UART0 `0, 1, 2, 3, 15` excluded · Default **RX=13, TX=12** |
+| **Arduino Uno / Nano** | `2–13` (`SoftwareSerial`) | — | USB UART0 `0, 1` excluded · Default **RX=2, TX=3** |
+| **Arduino Mega** | `2–53` (`Serial1`) | — | USB UART0 `0, 1` excluded |
 
 ---
 
-## 🔧 Wire Protocol
+## Configuration Macros
 
-```
-TAG:HEX_PAYLOAD\n
-```
+Define any override **before** `#include <EX20.h>`:
 
-| Tag | Type | Example | On The Wire |
-|-----|------|---------|-------------|
-| `S:` | String | `"Hi"` | `S:4869\n` |
-| `I:` | Integer | `42` | `I:3432\n` |
-| `F:` | Float | `3.14` | `F:332E3134\n` |
-| `B:` | Boolean | `true` | `B:74727565\n` |
-
-Each character → 2 uppercase hex digits (ASCII code).
+| Macro | Default | Purpose |
+| :--- | :--- | :--- |
+| `EX20_BAUD` | `9600` | Inter-controller UART baud rate (`CONT`) |
+| `EX20_LAPTOP_BAUD` | `115200` *(follows `EX20_BAUD` if defined)* | USB Serial baud rate (`LAPTOP`) |
+| `EX20_MAX_FRAME_LEN` | `512` | Maximum buffered frame bytes before drop |
+| `EX20_RECV_TIMEOUT_MS` | `1000UL` | Frame read timeout in milliseconds |
 
 ---
 
-## 💡 Examples
+## Examples
 
-### Controller ↔ Controller
-
-**Board A** (sender):
-```cpp
-#include <EX20.h>
-
-void setup() {
-    EX20.setController(EX20_ESP32, 16, 17);
-}
-
-void loop() {
-    EX20.send("Hello from A!");
-    EX20.send(millis());
-    delay(2000);
-}
-```
-
-**Board B** (receiver):
-```cpp
-#include <EX20.h>
-
-void setup() {
-    Serial.begin(115200);
-    EX20.setController(EX20_XIAO, 1, 0);
-}
-
-void loop() {
-    if (EX20.check(CONT) == 1) {
-        String data = EX20.recv(CONT);
-        Serial.println(data);
-    }
-}
-```
-
-**Wiring:**
-```
-Board A TX ──► Board B RX
-Board A RX ◄── Board B TX
-       GND ─── GND (common ground!)
-```
-
-### Controller ↔ Laptop
-
-**Board:**
-```cpp
-#include <EX20.h>
-
-void setup() { Serial.begin(115200); }
-
-void loop() {
-    if (EX20.check(LAPTOP) == 1) {
-        String cmd = EX20.recv(LAPTOP);
-        if (cmd == "PING") EX20.send("PONG");
-    }
-}
-```
-
-**Laptop** (`pip install EX20`):
-```python
-from ex20 import EX20
-
-comm = EX20("COM3")
-comm.send("PING")
-print(comm.recv())  # → "PONG"
-comm.close()
-```
+Included under [`examples/`](examples):
+- [`basic_send_recv/basic_send_recv.ino`](examples/basic_send_recv/basic_send_recv.ino) — Type-tagged loopback & formatting showcase
+- [`controller_to_controller/controller_to_controller.ino`](examples/controller_to_controller/controller_to_controller.ino) — Two-board UART bridge (`TX -> RX`, `RX <- TX`, shared `GND`)
+- [`controller_to_laptop/controller_to_laptop.ino`](examples/controller_to_laptop/controller_to_laptop.ino) — USB Serial host bridge (set `EX20_DEBUG_MONITOR 1` to echo controller frames to Serial Monitor)
 
 ---
 
-## ⚙️ Changing Baud Rate
-
-**Arduino** — put `#define` BEFORE the include:
-```cpp
-#define EX20_BAUD 19200
-#include <EX20.h>
-```
-
-**Python:**
-```python
-comm = EX20("COM3", baud=19200)
-```
-
-> By default, `EX20_BAUD` is `9600` (controller UART) and `EX20_LAPTOP_BAUD` is `115200` (USB Serial). Defining `#define EX20_BAUD 19200` before `#include <EX20.h>` updates both unless `EX20_LAPTOP_BAUD` is overridden separately!
-
----
-
-## 📄 License
+## License
 
 Copyright (c) 2026 Vikalp Sharma. **All Rights Reserved.**  
 Strict No-Copy Proprietary License — copying, redistribution, modification, or derivative use is strictly prohibited without prior written permission. See [`LICENSE`](LICENSE).
-
----
-
-<p align="center">
-  <b>Made with ❤️ by <a href="https://github.com/Vikalp-Sharma">Vikalp-Sharma</a></b><br/>
-  <sub>github.com/Vikalp-Sharma</sub>
-</p>
