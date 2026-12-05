@@ -1,7 +1,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/EX20-v2.2.0-blue?style=for-the-badge" alt="version"/>
   <img src="https://img.shields.io/badge/platforms-5-green?style=for-the-badge" alt="platforms"/>
-  <img src="https://img.shields.io/badge/license-Proprietary-red?style=for-the-badge" alt="license"/>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-red?style=for-the-badge" alt="license"/></a>
 </p>
 
 <h1 align="center">📡 EX20</h1>
@@ -85,10 +85,10 @@ void setup() {
     Serial.begin(115200);
 
     // Pick your board and set RX/TX pins:
-    EX20.setController(EX20_XIAO, 1, 0);       // Xiao RP2040
-    EX20.setController(EX20_ESP32, 16, 17);     // ESP32
-    EX20.setController(EX20_ESP8266, 13, 12);   // ESP8266 / NodeMCU
-    EX20.setController(EX20_ARDUINO, 2, 3);     // Arduino Uno / Nano
+    EX20.setController(EX20_XIAO, 1, 0);       // Xiao RP2040 UART0 (D7=1, D6=0; (7, 6) also accepted)
+    EX20.setController(EX20_ESP32, 16, 17);     // ESP32 (UART0 pins 1/3 and pin 12 reserved)
+    EX20.setController(EX20_ESP8266, 13, 12);   // ESP8266 / NodeMCU safe SoftwareSerial pins
+    EX20.setController(EX20_ARDUINO, 2, 3);     // Arduino Uno / Nano (pins 0/1 reserved for USB)
 
     // Or auto-detect your board:
     // EX20.setController(EX20_AUTO, rx, tx);
@@ -339,15 +339,14 @@ comm.close()
 comm = EX20("COM3", baud=19200)
 ```
 
-> Both sides must use the same baud rate!
+> By default, `EX20_BAUD` is `9600` (controller UART) and `EX20_LAPTOP_BAUD` is `115200` (USB Serial). Defining `#define EX20_BAUD 19200` before `#include <EX20.h>` updates both unless `EX20_LAPTOP_BAUD` is overridden separately!
 
 ---
 
 ## 📄 License
 
-**Proprietary — No Copy.** See [LICENSE](LICENSE) for full terms.
-
-Copying, modification, and redistribution are **prohibited** without written permission.
+Copyright (c) 2026 Vikalp Sharma. **All Rights Reserved.**  
+Strict No-Copy Proprietary License — copying, redistribution, modification, or derivative use is strictly prohibited without prior written permission. See [`LICENSE`](LICENSE).
 
 ---
 

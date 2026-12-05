@@ -1,7 +1,7 @@
 /**
  * basic_send_recv.ino
  * ───────────────────────────────────────────────────────────────────────────
- * EX20 v2.0 — Basic Send & Receive Demo
+ * EX20 v2.2.0 — Basic Send & Receive Demo
  *
  * Demonstrates sending all data types (string, int, float, bool)
  * and receiving from the controller UART.
@@ -25,7 +25,7 @@ void setup()
     delay(500);
 
     Serial.println(F("\n══════════════════════════════════"));
-    Serial.println(F("  EX20 v2.0 — Basic Send/Recv"));
+    Serial.println(F("  EX20 v2.2.0 — Basic Send/Recv"));
     Serial.println(F("══════════════════════════════════\n"));
 
     // ── Configure board and pins ──────────────────────────────────────────

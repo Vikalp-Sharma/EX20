@@ -1,7 +1,7 @@
 /**
  * controller_to_controller.ino
  * ───────────────────────────────────────────────────────────────────────────
- * EX20 v2.0 — Controller-to-Controller Communication
+ * EX20 v2.2.0 — Controller-to-Controller Communication
  *
  * Upload this sketch to TWO boards connected via RX/TX wires.
  * One board sends data, the other receives via recv(CONT).
@@ -30,7 +30,7 @@ void setup()
     delay(500);
 
     Serial.println(F("\n══════════════════════════════════════════"));
-    Serial.println(F("  EX20 v2.0 — Controller ↔ Controller"));
+    Serial.println(F("  EX20 v2.2.0 — Controller ↔ Controller"));
     Serial.println(F("══════════════════════════════════════════"));
 
 #if IS_SENDER

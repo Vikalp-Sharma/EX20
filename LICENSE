@@ -1,44 +1,39 @@
-EX20 Proprietary License
-Copyright (c) 2026 Vikalp-Sharma (ˢᵉᶻᵒ)
+Proprietary License — All Rights Reserved (No Copying Permitted)
+Copyright (c) 2026 Vikalp Sharma. All rights reserved.
 
-All rights reserved.
+This repository, including all source code, algorithms, firmware, scripts,
+models, documentation, visual assets, and associated files (collectively,
+"the Software"), is the exclusive intellectual property of Vikalp Sharma
+("the Author").
 
-This software and associated documentation files (the "Software") are the
-exclusive property of the copyright holder.
+1. STRICT NO-COPYING & NO-REDISTRIBUTION POLICY
+   Without explicit prior written permission signed by the Author, you may NOT:
+   a) Copy, clone for redistribution, duplicate, mirror, or republish the
+      Software in whole or in part on any public or private platform, package
+      registry, or repository.
+   b) Modify, fork for distribution, adapt, translate, reverse engineer,
+      decompile, or create derivative works based on the Software.
+   c) Use, bundle, sublicense, sell, rent, lease, or distribute the Software
+      or any portion of it for any commercial or non-commercial third-party
+      purpose.
+   d) Scrape, ingest, or use the Software or its documentation to train
+      machine learning models or automated code synthesis systems.
+   e) Remove, alter, or obscure any copyright, authorship, or license notices.
 
-YOU MAY NOT:
-  1. Copy, reproduce, or duplicate this Software in any form.
-  2. Modify, adapt, or create derivative works based on this Software.
-  3. Distribute, sublicense, sell, lease, or transfer this Software to
-     any third party.
-  4. Reverse engineer, decompile, or disassemble this Software.
-  5. Use this Software for commercial purposes without prior written
-     permission from the copyright holder.
-  6. Publish, share, or redistribute the source code of this Software
-     in any medium, including but not limited to websites, repositories,
-     forums, or printed materials.
-  7. Claim authorship or ownership of this Software or any part thereof.
+2. LIMITED VIEWING RIGHT ONLY
+   You are permitted solely to view this repository where officially published
+   by the Author for reference, evaluation, or authorized personal execution
+   on your own local machine. No ownership, patent, trademark, or redistribution
+   rights are granted by implication or otherwise.
 
-YOU MAY:
-  1. Use this Software for personal and educational purposes.
-  2. Install this Software via pip or the Arduino Library Manager for
-     use in your own projects.
-  3. Reference this Software in academic or educational materials,
-     provided proper attribution is given.
+3. DISCLAIMER OF WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+   THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+   FROM THE USE OF OR INABILITY TO USE THE SOFTWARE.
 
-VIOLATIONS:
-  Any violation of the terms above may result in legal action by the
-  copyright holder. The copyright holder reserves the right to revoke
-  your license to use this Software at any time for any reason.
-
-DISCLAIMER:
-  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
-  IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES,
-  OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
-  ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-  OTHER DEALINGS IN THE SOFTWARE.
-
-For permissions beyond the scope of this license, contact the copyright
-holder directly.
+4. CONTACT & LICENSING INQUIRIES
+   Author: Vikalp Sharma
+   GitHub: https://github.com/Vikalp-Sharma/
+   Email:  m4xcyan@gmail.com

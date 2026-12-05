@@ -10,13 +10,14 @@
 // ── Singleton ─────────────────────────────────────────────────────────────
 EX20Class EX20;
 
-// ── Constructor ───────────────────────────────────────────────────────────
+// ── Constructor / Destructor ──────────────────────────────────────────────
 EX20Class::EX20Class()
     : _board(EX20_AUTO),
       _rx(0),
       _tx(0),
       _configured(false),
       _started(false),
+      _serialBegun(false),
       _lastType(EX20_STR)
 {
 #if defined(ESP8266)
@@ -24,6 +25,25 @@ EX20Class::EX20Class()
 #elif defined(__AVR__) && !defined(HAVE_HWSERIAL1)
     _sw = nullptr;
 #endif
+}
+
+EX20Class::~EX20Class()
+{
+#if defined(ESP8266) || (defined(__AVR__) && !defined(HAVE_HWSERIAL1))
+    if (_sw) {
+        _sw->end();
+        delete _sw;
+        _sw = nullptr;
+    }
+#endif
+}
+
+void EX20Class::_ensureLaptopSerial()
+{
+    if (!_serialBegun) {
+        Serial.begin(EX20_LAPTOP_BAUD);
+        _serialBegun = true;
+    }
 }
 
 // ── Auto-detect board at compile time ─────────────────────────────────────
@@ -38,25 +58,26 @@ EX20Board EX20Class::_autoDetectBoard()
 #elif defined(__AVR__) || defined(ARDUINO_ARCH_AVR)
     return EX20_ARDUINO;
 #else
-    return EX20_ARDUINO;  // fallback
+    return EX20_ARDUINO;
 #endif
 }
 
 // ── Pin validation ────────────────────────────────────────────────────────
-bool EX20Class::_validatePin(uint8_t pin)
+bool EX20Class::_validatePin(uint8_t pin, bool isRx)
 {
-    EX20Board board = _board;
-
-    switch (board) {
+    switch (_board) {
         case EX20_XIAO:
-            for (uint8_t i = 0; i < EX20_XIAO_PIN_COUNT; i++) {
-                if (EX20_XIAO_PINS[i] == pin) return true;
-            }
-            return false;
+            if (isRx) return (pin == 1 || pin == 29);
+            return (pin == 0 || pin == 28);
 
         case EX20_ESP32:
             for (uint8_t i = 0; i < EX20_ESP32_PIN_COUNT; i++) {
                 if (EX20_ESP32_PINS[i] == pin) return true;
+            }
+            if (isRx) {
+                for (uint8_t i = 0; i < EX20_ESP32_RX_ONLY_CNT; i++) {
+                    if (EX20_ESP32_RX_ONLY[i] == pin) return true;
+                }
             }
             return false;
 
@@ -68,7 +89,7 @@ bool EX20Class::_validatePin(uint8_t pin)
 
         case EX20_ARDUINO:
 #if defined(ARDUINO_AVR_MEGA2560) || defined(ARDUINO_AVR_MEGA)
-            return (pin <= EX20_MEGA_MAX_PIN);
+            return (pin >= 2 && pin <= EX20_MEGA_MAX_PIN);
 #else
             for (uint8_t i = 0; i < EX20_UNO_PIN_COUNT; i++) {
                 if (EX20_UNO_PINS[i] == pin) return true;
@@ -77,11 +98,10 @@ bool EX20Class::_validatePin(uint8_t pin)
 #endif
 
         default:
-            return true;  // EX20_AUTO already resolved
+            return true;
     }
 }
 
-// ── Board name for error messages ─────────────────────────────────────────
 static const char* _boardName(EX20Board b)
 {
     switch (b) {
@@ -96,23 +116,26 @@ static const char* _boardName(EX20Board b)
 // ── setController() ───────────────────────────────────────────────────────
 bool EX20Class::setController(EX20Board board, uint8_t rx, uint8_t tx)
 {
-    // Resolve auto-detect
     if (board == EX20_AUTO) {
         _board = _autoDetectBoard();
     } else {
         _board = board;
     }
 
-    // Fix for Xiao RP2040 where D7 is GPIO1 and D6 is GPIO0
-    // If the user passes 7 and 6 (as per README), map to valid UART GPIOs
-    if (_board == EX20_XIAO) {
-        if (rx == 7) rx = 1;
-        if (tx == 6) tx = 0;
+    // Convenience remap for Xiao RP2040 silkscreen numbers (D7/D6 == 7/6 -> GPIO 1/0)
+    if (_board == EX20_XIAO && rx == 7 && tx == 6) {
+        rx = 1;
+        tx = 0;
     }
 
-    // Validate RX pin
-    if (!_validatePin(rx)) {
-        Serial.begin(115200);
+    if (rx == tx) {
+        _ensureLaptopSerial();
+        Serial.println(F("EX20 ERROR: RX and TX pins must be distinct."));
+        return false;
+    }
+
+    if (!_validatePin(rx, true)) {
+        _ensureLaptopSerial();
         Serial.print(F("EX20 ERROR: Pin "));
         Serial.print(rx);
         Serial.print(F(" is not a valid RX pin for "));
@@ -120,9 +143,8 @@ bool EX20Class::setController(EX20Board board, uint8_t rx, uint8_t tx)
         return false;
     }
 
-    // Validate TX pin
-    if (!_validatePin(tx)) {
-        Serial.begin(115200);
+    if (!_validatePin(tx, false)) {
+        _ensureLaptopSerial();
         Serial.print(F("EX20 ERROR: Pin "));
         Serial.print(tx);
         Serial.print(F(" is not a valid TX pin for "));
@@ -130,14 +152,14 @@ bool EX20Class::setController(EX20Board board, uint8_t rx, uint8_t tx)
         return false;
     }
 
-    // If already running, tear down old serial
+    // Tear down any active controller serial before reconfiguring
     if (_started) {
-#if defined(ESP8266)
-        if (_sw) { _sw->end(); delete _sw; _sw = nullptr; }
-#elif defined(__AVR__) && !defined(HAVE_HWSERIAL1)
-        if (_sw) { _sw->end(); delete _sw; _sw = nullptr; }
-#elif defined(ESP32)
-        Serial1.end();
+#if defined(ESP8266) || (defined(__AVR__) && !defined(HAVE_HWSERIAL1))
+        if (_sw) {
+            _sw->end();
+            delete _sw;
+            _sw = nullptr;
+        }
 #else
         Serial1.end();
 #endif
@@ -148,41 +170,38 @@ bool EX20Class::setController(EX20Board board, uint8_t rx, uint8_t tx)
     _tx = tx;
     _configured = true;
 
+    // Eagerly start RX UART so incoming frames before first check/recv aren't dropped
+    _begin();
     return true;
 }
 
-// ── _begin() — lazy init ─────────────────────────────────────────────────
+// ── _begin() ──────────────────────────────────────────────────────────────
 void EX20Class::_begin()
 {
     if (_started) return;
 
-    // Always init USB Serial for LAPTOP communication
-    if (!Serial) {
-        Serial.begin(115200);
-    }
+    _ensureLaptopSerial();
 
-    // If not configured, auto-detect board with default pins
     if (!_configured) {
         _board = _autoDetectBoard();
         switch (_board) {
             case EX20_XIAO:
-                _rx = 1;  _tx = 0;   // Xiao RP2040 D7/D6 (GPIO 1 and 0)
+                _rx = 1;  _tx = 0;
                 break;
             case EX20_ESP32:
-                _rx = 16; _tx = 17;  // ESP32 default UART2
+                _rx = 16; _tx = 17;
                 break;
             case EX20_ESP8266:
-                _rx = 13; _tx = 12;  // GPIO13/GPIO12
+                _rx = 13; _tx = 12;
                 break;
             case EX20_ARDUINO:
             default:
-                _rx = 2;  _tx = 3;   // SoftwareSerial defaults
+                _rx = 2;  _tx = 3;
                 break;
         }
         _configured = true;
     }
 
-    // Init controller UART
 #if defined(ESP8266)
     if (!_sw) {
         _sw = new SoftwareSerial(_rx, _tx);
@@ -199,10 +218,8 @@ void EX20Class::_begin()
 
 #elif defined(__AVR__)
     #if defined(HAVE_HWSERIAL1)
-        // Mega / Leonardo — use hardware Serial1
         Serial1.begin(EX20_BAUD);
     #else
-        // Uno / Nano — use SoftwareSerial
         if (!_sw) {
             _sw = new SoftwareSerial(_rx, _tx);
         }
@@ -210,24 +227,20 @@ void EX20Class::_begin()
     #endif
 
 #else
-    // Generic fallback
     Serial1.begin(EX20_BAUD);
 #endif
 
     _started = true;
 }
 
-// ── _getStream() — return the right serial port ──────────────────────────
+// ── _getStream() ──────────────────────────────────────────────────────────
 Stream* EX20Class::_getStream(EX20Source source)
 {
     if (source == LAPTOP) {
         return &Serial;
     }
 
-    // CONT — controller UART
-#if defined(ESP8266)
-    return _sw;
-#elif defined(__AVR__) && !defined(HAVE_HWSERIAL1)
+#if defined(ESP8266) || (defined(__AVR__) && !defined(HAVE_HWSERIAL1))
     return _sw;
 #else
     return &Serial1;
@@ -242,49 +255,46 @@ String EX20Class::_toHex(const String& s)
 
     for (size_t i = 0; i < s.length(); i++) {
         uint8_t b = (uint8_t)s[i];
-
         uint8_t hi = b >> 4;
-        hex += (char)(hi < 10 ? '0' + hi : 'A' + hi - 10);
-
         uint8_t lo = b & 0x0F;
+        hex += (char)(hi < 10 ? '0' + hi : 'A' + hi - 10);
         hex += (char)(lo < 10 ? '0' + lo : 'A' + lo - 10);
     }
 
     return hex;
 }
 
-// ── Hex decoding ─────────────────────────────────────────────────────────
-String EX20Class::_fromHex(const String& hex)
+// ── Hex decoding (strict even-length & valid hex validation) ─────────────
+bool EX20Class::_fromHex(const String& hex, String& out)
 {
-    String result;
-    result.reserve(hex.length() / 2);
-
-    for (size_t i = 0; i + 1 < hex.length(); i += 2) {
-        char hi_c = hex[i];
-        char lo_c = hex[i + 1];
-
-        auto isHex = [](char c) -> bool {
-            return (c >= '0' && c <= '9') ||
-                   (c >= 'A' && c <= 'F') ||
-                   (c >= 'a' && c <= 'f');
-        };
-
-        if (!isHex(hi_c) || !isHex(lo_c)) continue;
-
-        auto nibble = [](char c) -> uint8_t {
-            if (c >= '0' && c <= '9') return (uint8_t)(c - '0');
-            if (c >= 'A' && c <= 'F') return (uint8_t)(c - 'A' + 10);
-            return (uint8_t)(c - 'a' + 10);
-        };
-
-        uint8_t val = (nibble(hi_c) << 4) | nibble(lo_c);
-        result += (char)val;
+    out = String();
+    if ((hex.length() & 1U) != 0U) {
+        return false;
     }
 
-    return result;
+    out.reserve(hex.length() / 2);
+
+    auto hexNibble = [](char c, uint8_t& nib) -> bool {
+        if (c >= '0' && c <= '9') { nib = (uint8_t)(c - '0'); return true; }
+        if (c >= 'A' && c <= 'F') { nib = (uint8_t)(c - 'A' + 10); return true; }
+        if (c >= 'a' && c <= 'f') { nib = (uint8_t)(c - 'a' + 10); return true; }
+        return false;
+    };
+
+    for (size_t i = 0; i < hex.length(); i += 2) {
+        uint8_t hi = 0, lo = 0;
+        if (!hexNibble(hex[i], hi) || !hexNibble(hex[i + 1], lo)) {
+            out = String();
+            return false;
+        }
+        uint8_t val = (uint8_t)((hi << 4) | lo);
+        out += (char)val;
+    }
+
+    return true;
 }
 
-// ── _sendTagged() — internal tagged send ─────────────────────────────────
+// ── _sendTagged() ─────────────────────────────────────────────────────────
 void EX20Class::_sendTagged(char tag, const String& payload, EX20Source dest)
 {
     _begin();
@@ -308,43 +318,17 @@ void EX20Class::_sendTagged(char tag, const String& payload, EX20Source dest)
 }
 
 // ── send() overloads ─────────────────────────────────────────────────────
+void EX20Class::send(const String& data, EX20Source dest)        { _sendTagged('S', data, dest); }
+void EX20Class::send(const char* data, EX20Source dest)          { _sendTagged('S', data ? String(data) : String(), dest); }
+void EX20Class::send(int data, EX20Source dest)                  { _sendTagged('I', String(data), dest); }
+void EX20Class::send(unsigned int data, EX20Source dest)         { _sendTagged('I', String(data), dest); }
+void EX20Class::send(long data, EX20Source dest)                 { _sendTagged('I', String(data), dest); }
+void EX20Class::send(unsigned long data, EX20Source dest)        { _sendTagged('I', String(data), dest); }
+void EX20Class::send(float data, EX20Source dest)                { _sendTagged('F', String(data, 6), dest); }
+void EX20Class::send(double data, EX20Source dest)               { _sendTagged('F', String(data, 6), dest); }
+void EX20Class::send(bool data, EX20Source dest)                 { _sendTagged('B', data ? "true" : "false", dest); }
 
-void EX20Class::send(const String& data, EX20Source dest)
-{
-    _sendTagged('S', data, dest);
-}
-
-void EX20Class::send(const char* data, EX20Source dest)
-{
-    _sendTagged('S', String(data), dest);
-}
-
-void EX20Class::send(int data, EX20Source dest)
-{
-    _sendTagged('I', String(data), dest);
-}
-
-void EX20Class::send(long data, EX20Source dest)
-{
-    _sendTagged('I', String(data), dest);
-}
-
-void EX20Class::send(float data, EX20Source dest)
-{
-    _sendTagged('F', String(data, 6), dest);
-}
-
-void EX20Class::send(double data, EX20Source dest)
-{
-    _sendTagged('F', String(data, 6), dest);
-}
-
-void EX20Class::send(bool data, EX20Source dest)
-{
-    _sendTagged('B', data ? "true" : "false", dest);
-}
-
-// ── recv() ───────────────────────────────────────────────────────────────
+// ── recv() (bounded & timeout-safe) ──────────────────────────────────────
 String EX20Class::recv(EX20Source source)
 {
     _begin();
@@ -352,31 +336,54 @@ String EX20Class::recv(EX20Source source)
     Stream* stream = _getStream(source);
     if (!stream) return String();
 
-    // Read until newline delimiter
-    stream->setTimeout(1000);
-    String raw = stream->readStringUntil('\n');
+    String raw;
+    raw.reserve(64);
+    unsigned long startMs = millis();
+    bool gotNewline = false;
 
-    if (raw.length() < 3) return String();  // minimum: "X:YY"
-
-    // Parse type tag
-    char tag = raw[0];
-    // raw[1] should be ':'
-    if (raw[1] != ':') return String();
-
-    String hexPayload = raw.substring(2);
-    hexPayload.trim();  // remove any \r or whitespace
-
-    String decoded = _fromHex(hexPayload);
-
-    // Set last type
-    switch (tag) {
-        case 'S': _lastType = EX20_STR;   break;
-        case 'I': _lastType = EX20_INT;   break;
-        case 'F': _lastType = EX20_FLOAT; break;
-        case 'B': _lastType = EX20_BOOL;  break;
-        default:  _lastType = EX20_STR;   break;
+    while ((millis() - startMs) < EX20_RECV_TIMEOUT_MS) {
+        while (stream->available() > 0) {
+            int ch = stream->read();
+            if (ch < 0) break;
+            if (ch == '\n') {
+                gotNewline = true;
+                break;
+            }
+            if (ch == '\r') continue;
+            if (raw.length() < EX20_MAX_FRAME_LEN) {
+                raw += (char)ch;
+            } else {
+                // Overlong noisy line: flush until newline and reject frame
+                return String();
+            }
+        }
+        if (gotNewline) break;
+        delay(1);
     }
 
+    if (raw.length() < 2 || raw[1] != ':') {
+        return String();
+    }
+
+    char tag = raw[0];
+    int parsedType;
+    switch (tag) {
+        case 'S': parsedType = EX20_STR;   break;
+        case 'I': parsedType = EX20_INT;   break;
+        case 'F': parsedType = EX20_FLOAT; break;
+        case 'B': parsedType = EX20_BOOL;  break;
+        default:  return String();
+    }
+
+    String hexPayload = raw.substring(2);
+    hexPayload.trim();
+
+    String decoded;
+    if (!_fromHex(hexPayload, decoded)) {
+        return String();
+    }
+
+    _lastType = parsedType;
     return decoded;
 }
 
